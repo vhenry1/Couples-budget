@@ -39,7 +39,8 @@
     "drizzle-orm": "^0.45.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
@@ -47,8 +48,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:app": "jest --selectProjects app",
-    "test:db": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects db --runInBand",
+    "test:app": "jest",
+    "test:db": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "private": true

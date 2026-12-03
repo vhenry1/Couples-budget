@@ -3,7 +3,7 @@
  * Emulates what Neon provides: the `authenticated` / `anonymous` roles and
  * `auth.user_id()` reading the JWT `sub` claim, then applies every migration in order.
  */
-import type { PGlite } from '@electric-sql/pglite';
+import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -20,10 +20,16 @@ const NEON_SHIM = `
   $$;
 `;
 
+const open: PGlite[] = [];
+
+/** Closes every database created by freshDb (called from tests/db/setup.ts). */
+export async function closeAll(): Promise<void> {
+  await Promise.all(open.splice(0).map((db) => db.close()));
+}
+
 export async function freshDb(): Promise<PGlite> {
-  // PGlite is ESM-only; load it with a real dynamic import (needs --experimental-vm-modules).
-  const { PGlite: Ctor } = await (new Function('m', 'return import(m)') as (m: string) => Promise<typeof import('@electric-sql/pglite')>)('@electric-sql/pglite');
-  const db = new Ctor();
+  const db = new PGlite();
+  open.push(db);
   await db.exec(NEON_SHIM);
   for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
     const sql = readFileSync(join(MIGRATIONS, file), 'utf8').split('--> statement-breakpoint').join('\n');
