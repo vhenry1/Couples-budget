@@ -30,9 +30,13 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.0",
     "typescript": "~6.0.3"
@@ -44,7 +48,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:app": "jest --selectProjects app",
-    "test:db": "jest --selectProjects db --runInBand",
+    "test:db": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects db --runInBand",
     "typecheck": "tsc --noEmit"
   },
   "private": true

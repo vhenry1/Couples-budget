@@ -11,7 +11,7 @@ module.exports = {
       displayName: 'db',
       testEnvironment: 'node',
       roots: ['<rootDir>/tests/db'],
-      transform: { '^.+\\.tsx?$': 'babel-jest' },
+      transform: { '^.+\\.tsx?$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
     },
   ],
 };
