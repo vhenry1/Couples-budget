@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
+    "@neondatabase/neon-js": "^0.9.0-beta",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
