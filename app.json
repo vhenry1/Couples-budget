@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "cb-scaffold",
-    "slug": "cb-scaffold",
+    "name": "couples-budget",
+    "slug": "couples-budget",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
