@@ -21,3 +21,14 @@ describe('formatCents', () => {
     expect(formatCents(5)).toBe('$0.05');
   });
 });
+
+describe('parseBudgetCents', () => {
+  it('treats blank and zero as $0 and otherwise parses like parseCents', () => {
+    const { parseBudgetCents } = require('../money');
+    expect(parseBudgetCents('')).toEqual({ ok: true, cents: 0 });
+    expect(parseBudgetCents('0')).toEqual({ ok: true, cents: 0 });
+    expect(parseBudgetCents('0.00')).toEqual({ ok: true, cents: 0 });
+    expect(parseBudgetCents('3,000')).toEqual({ ok: true, cents: 300000 });
+    expect(parseBudgetCents('-1').ok).toBe(false);
+  });
+});

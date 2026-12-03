@@ -20,3 +20,10 @@ export function formatCents(cents: number): string {
   const dollars = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${sign}$${dollars}.${String(abs % 100).padStart(2, '0')}`;
 }
+
+/** Like parseCents, but blank or zero means $0 (budgets can be empty). */
+export function parseBudgetCents(input: string): ParseResult {
+  const cleaned = input.replace(/[,\s]/g, '');
+  if (cleaned === '' || /^0+(\.0{0,2})?$/.test(cleaned)) return { ok: true, cents: 0 };
+  return parseCents(input);
+}
