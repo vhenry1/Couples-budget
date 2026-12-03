@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { colors, space } from '../components/theme';
 import { Button, Card, ErrorText, Field, Muted, Screen } from '../components/ui';
@@ -30,12 +30,21 @@ export default function BudgetScreen() {
   const [names, setNames] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState('');
 
+  // Fill the form from the server once per month; later refreshes only add rows for new categories,
+  // so nothing typed is overwritten.
+  const seeded = useRef<string | null>(null);
   useEffect(() => {
     const s = summary.data;
     if (!s) return;
-    setTotal(toInput(s.totalCents));
-    setAmounts((prev) => Object.fromEntries(s.lines.map((l) => [l.categoryId, prev[l.categoryId] ?? toInput(l.budgetedCents)])));
-  }, [summary.data]);
+    const key = `${month}:${s.budgetId}`;
+    if (seeded.current !== key) {
+      seeded.current = key;
+      setTotal(toInput(s.totalCents));
+      setAmounts(Object.fromEntries(s.lines.map((l) => [l.categoryId, toInput(l.budgetedCents)])));
+    } else {
+      setAmounts((prev) => ({ ...Object.fromEntries(s.lines.map((l) => [l.categoryId, toInput(l.budgetedCents)])), ...prev }));
+    }
+  }, [summary.data, month]);
 
   if (summary.isPending || categories.isPending) return <Screen><ActivityIndicator /></Screen>;
 
@@ -46,12 +55,11 @@ export default function BudgetScreen() {
   const totalCents = totalParsed.ok ? totalParsed.cents : 0;
   const assigned = parsed.reduce((sum, [, p]) => sum + (p.ok ? p.cents : 0), 0);
 
-  async function onSave() {
+  function onSave() {
     if (!allOk) return;
-    await save.mutateAsync({
+    save.mutate({
       totalCents, amounts: Object.fromEntries(parsed.map(([id, p]) => [id, p.ok ? p.cents : 0])),
-    });
-    router.back();
+    }, { onSuccess: () => router.back() });
   }
 
   function confirmArchive(id: string, name: string) {

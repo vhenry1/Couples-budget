@@ -20,10 +20,15 @@ begin
   insert into households (name, created_by) values (trim(p_name), uid) returning id into hid;
   insert into household_members (household_id, user_id, display_name, role)
     values (hid, uid, coalesce(nullif(trim(p_display_name), ''), 'Me'), 'owner');
+  -- Starter categories go in with the household so a dropped connection can't leave it empty.
+  insert into categories (household_id, name, color, sort_order) values
+    (hid, 'Groceries', '#7BC47F', 0), (hid, 'Rent', '#6C9BD2', 1), (hid, 'Bills', '#E0A458', 2),
+    (hid, 'Fun', '#E57AA8', 3), (hid, 'Other', '#A99CD9', 4);
   return hid;
 end $$;
 
--- 6-character codes without look-alike characters (no 0/O, 1/I).
+-- 10-character codes without look-alike characters (no 0/O, 1/I): ~1e15 combinations.
+-- Only the newest unused code works; making a new one retires the old ones.
 create function public.create_invite() returns text
 language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -34,9 +39,10 @@ declare
 begin
   select household_id into hid from household_members where user_id = uid;
   if hid is null then raise exception 'not_member'; end if;
+  update household_invites set expires_at = now() where household_id = hid and used_by is null and expires_at > now();
   loop
     select string_agg(substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1), '') into c
-      from generate_series(1, 6);
+      from generate_series(1, 10);
     begin
       insert into household_invites (code, household_id, created_by, expires_at)
         values (c, hid, uid, now() + interval '7 days');
@@ -51,7 +57,7 @@ create function public.join_household(p_code text, p_display_name text) returns 
 language plpgsql security definer set search_path = public as $$
 declare
   uid text := auth.user_id();
-  c text := upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g'));
+  c text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
   hid uuid;
 begin
   if uid is null then raise exception 'not_signed_in'; end if;
@@ -60,6 +66,8 @@ begin
     where code = c and used_by is null and expires_at > now()
     for update;
   if hid is null then raise exception 'invalid_code'; end if;
+  -- v1 households are couples.
+  if (select count(*) from household_members where household_id = hid) >= 2 then raise exception 'household_full'; end if;
   update household_invites set used_by = uid, used_at = now() where code = c;
   insert into household_members (household_id, user_id, display_name, role)
     values (hid, uid, coalesce(nullif(trim(p_display_name), ''), 'Partner'), 'member');
@@ -80,6 +88,9 @@ alter table categories enable row level security;
 alter table monthly_budgets enable row level security;
 alter table category_budgets enable row level security;
 alter table expenses enable row level security;
+
+-- Start from nothing: Neon's Data API setup may add broad default privileges on new tables.
+revoke all on all tables in schema public from authenticated, anonymous;
 
 -- Membership tables are written only through the functions above.
 grant select on households, household_members, household_invites to authenticated;
@@ -110,3 +121,16 @@ create policy expenses_insert on expenses for insert to authenticated
 create policy expenses_update on expenses for update to authenticated
   using (is_member(household_id)) with check (is_member(household_id));
 create policy expenses_delete on expenses for delete to authenticated using (is_member(household_id));
+
+-- Belt and braces for the column grant above: who logged an expense, and its household, never change.
+create function public.expenses_lock_owner() returns trigger
+language plpgsql as $$
+begin
+  if new.created_by is distinct from old.created_by or new.household_id is distinct from old.household_id then
+    raise exception 'expense_owner_immutable';
+  end if;
+  return new;
+end $$;
+
+create trigger expenses_lock_owner before update on expenses
+  for each row execute function public.expenses_lock_owner();

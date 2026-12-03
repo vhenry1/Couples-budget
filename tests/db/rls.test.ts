@@ -81,4 +81,11 @@ describe('row-level security', () => {
       `insert into household_members(household_id, user_id, display_name, role) values ($1, 'user-c', 'C', 'member')`, [A.household])))
       .rejects.toThrow(/permission denied/);
   });
+
+  it('nobody can rewrite who logged an expense or move it, even with broad table grants', async () => {
+    await expect(asUser(db, 'user-a', (q) => q(`update expenses set created_by = 'user-z' where id = $1`, [A.expense])))
+      .rejects.toThrow();
+    await expect(asUser(db, 'user-a', (q) => q(`update expenses set household_id = $1 where id = $2`, [B.household, A.expense])))
+      .rejects.toThrow();
+  });
 });

@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Share, Text } from 'react-native';
 import { Button, Card, ErrorText, Field, Muted, Screen, Title } from '../components/ui';
 import { colors } from '../components/theme';
+import { formatInviteCode } from '../lib/invite';
 import { useCreateHousehold, useCreateInvite, useJoinHousehold } from '../hooks/useHousehold';
+import { AppError } from '../lib/errors';
 import { useSession } from '../hooks/useSession';
 
 type Mode = 'choose' | 'create' | 'join' | 'invite';
@@ -24,9 +26,14 @@ export default function SetupScreen() {
   const enterApp = () => qc.invalidateQueries({ queryKey: ['household'] });
 
   async function onCreate() {
-    await create.mutateAsync({ name, displayName });
-    setInvite(await createInvite.mutateAsync());
-    setMode('invite');
+    try {
+      await create.mutateAsync({ name, displayName });
+      setInvite(await createInvite.mutateAsync());
+      setMode('invite');
+    } catch (e) {
+      // A retry after a dropped connection: the household exists, so just go in.
+      if (e instanceof AppError && e.code === 'already_in_household') enterApp();
+    }
   }
 
   if (mode === 'invite') {
@@ -34,8 +41,8 @@ export default function SetupScreen() {
       <Screen>
         <Title>Invite your partner</Title>
         <Muted>They sign up, choose “Join my partner”, and enter this code. It works for 7 days.</Muted>
-        <Card><Text selectable style={{ fontSize: 40, fontWeight: '700', letterSpacing: 6, textAlign: 'center', color: colors.text }}>{invite}</Text></Card>
-        <Button title="Share code" kind="secondary" onPress={() => Share.share({ message: `Join our budget with code ${invite}` })} />
+        <Card><Text selectable adjustsFontSizeToFit numberOfLines={1} style={{ fontSize: 34, fontWeight: '700', letterSpacing: 3, textAlign: 'center', color: colors.text }}>{formatInviteCode(invite)}</Text></Card>
+        <Button title="Share code" kind="secondary" onPress={() => Share.share({ message: `Join our budget with code ${formatInviteCode(invite)}` })} />
         <Button title="Continue" onPress={enterApp} />
       </Screen>
     );
@@ -57,7 +64,7 @@ export default function SetupScreen() {
     return (
       <Screen>
         <Title>Join my partner</Title>
-        <Muted>Ask your partner for the 6-character code from their Settings.</Muted>
+        <Muted>Ask your partner for the code from their Settings.</Muted>
         <Field label="Invite code" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} autoFocus />
         <ErrorText error={join.error} />
         <Button title="Join" onPress={() => join.mutate({ code, displayName })} disabled={!code.trim() || !session.data} loading={join.isPending} />

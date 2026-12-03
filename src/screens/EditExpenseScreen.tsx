@@ -38,16 +38,16 @@ export default function EditExpenseScreen() {
   const parsed = parseCents(amount);
   const dateOk = isValidDate(date);
 
-  async function save() {
+  function save() {
     if (!parsed.ok || !categoryId) return;
-    await update.mutateAsync({ id, patch: { amountCents: parsed.cents, categoryId, spentOn: date, note: note.trim() || null } });
-    router.back();
+    update.mutate({ id, patch: { amountCents: parsed.cents, categoryId, spentOn: date, note: note.trim() || null } },
+      { onSuccess: () => router.back() });
   }
 
   function confirmDelete() {
     Alert.alert('Delete this expense?', "This can't be undone.", [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => { await remove.mutateAsync(id); router.back(); } },
+      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(id, { onSuccess: () => router.back() }) },
     ]);
   }
 

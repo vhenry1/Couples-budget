@@ -81,4 +81,15 @@ describe('BudgetScreen', () => {
     await fireEvent(name, 'endEditing');
     await waitFor(() => expect(categories.renameCategory).toHaveBeenCalledWith('fun', 'Date night'));
   });
+
+  it('keeps a typed total when category changes refresh the month', async () => {
+    (categories.createCategory as jest.Mock).mockResolvedValue({ id: 'pets', name: 'Pets', color: '#000', sortOrder: 2 });
+    await renderWithClient(<BudgetScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Monthly total'), '3000');
+    await fireEvent.press(screen.getByText('Edit categories'));
+    await fireEvent.changeText(screen.getByLabelText('New category'), 'Pets');
+    await fireEvent.press(screen.getByText('Add category'));
+    await waitFor(() => expect((budget.monthSummary as jest.Mock).mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByLabelText('Monthly total').props.value).toBe('3000');
+  });
 });

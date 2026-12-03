@@ -12,6 +12,9 @@ import { toLocalDate } from '../lib/dates';
 import { parseCents } from '../lib/money';
 import { isValidDate } from '../lib/validate';
 
+/** Half-typed amounts ("0", "0.", "12.") aren't errors yet; Save just stays disabled. */
+const STILL_TYPING = /^(0|\d*\.|0\.0)$/;
+
 /** Fast path: keypad → category chip → Save. Date and note are tucked under More. */
 export default function AddExpenseScreen() {
   const household = useHousehold();
@@ -28,13 +31,12 @@ export default function AddExpenseScreen() {
   const dateOk = !more || isValidDate(date);
   const canSave = !!hid && parsed.ok && !!categoryId && dateOk;
 
-  async function save() {
+  function save() {
     if (!parsed.ok || !categoryId) return;
-    await add.mutateAsync({
+    add.mutate({
       categoryId, amountCents: parsed.cents,
       spentOn: more ? date : undefined, note: more && note.trim() ? note.trim() : undefined,
-    });
-    router.back();
+    }, { onSuccess: () => router.back() });
   }
 
   return (
@@ -42,7 +44,7 @@ export default function AddExpenseScreen() {
       <Text accessibilityLabel="Amount" style={{ fontSize: 48, fontWeight: '700', textAlign: 'center', color: amount ? colors.text : colors.muted }}>
         ${amount || '0'}
       </Text>
-      {amount !== '' && !parsed.ok && <ErrorText error={new Error(parsed.error)} />}
+      {amount !== '' && !parsed.ok && !STILL_TYPING.test(amount) && <ErrorText error={new Error(parsed.error)} />}
       <AmountKeypad value={amount} onChange={setAmount} />
       <CategoryChips items={categories.data ?? []} selected={categoryId} onSelect={setCategoryId} />
       <Pressable accessibilityRole="button" onPress={() => setMore((m) => !m)}>

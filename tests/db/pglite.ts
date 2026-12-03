@@ -15,6 +15,8 @@ const NEON_SHIM = `
   create schema auth;
   grant usage on schema auth to authenticated, anonymous;
   grant usage on schema public to authenticated, anonymous;
+  -- Worst case for Neon's Data API setup: broad default privileges on new tables.
+  alter default privileges in schema public grant all on tables to authenticated, anonymous;
   create function auth.user_id() returns text language sql stable as $$
     select nullif(current_setting('request.jwt.claims', true), '')::json->>'sub'
   $$;

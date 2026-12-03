@@ -18,6 +18,7 @@ export function useMonth(householdId: string | undefined, month: string) {
     queryKey: monthKey(householdId, month),
     queryFn: () => monthSummary(householdId!, month),
     enabled: !!householdId,
+    refetchInterval: 30_000, // pick up the partner's changes while the screen is open
   });
 }
 

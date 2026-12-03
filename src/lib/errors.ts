@@ -14,6 +14,7 @@ const FRIENDLY: Record<string, string> = {
   not_signed_in: 'Please sign in again.',
   invalid_credentials: 'Wrong email or password.',
   user_exists: 'An account with that email already exists.',
+  household_full: 'That household already has two people in it.',
 };
 
 /** Turns a Data API ({ message }) or auth error into an AppError. */

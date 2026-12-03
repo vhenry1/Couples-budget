@@ -1,6 +1,7 @@
 import { Share, Text } from 'react-native';
 import { colors } from '../components/theme';
 import { Button, Card, ErrorText, Muted, Screen, Title } from '../components/ui';
+import { formatInviteCode } from '../lib/invite';
 import { useCreateInvite, useHousehold, useMembers } from '../hooks/useHousehold';
 import { useSession, useSignOut } from '../hooks/useSession';
 
@@ -15,8 +16,12 @@ export default function SettingsScreen() {
     .map((m) => (m.userId === session.data?.id ? `${m.displayName} (you)` : m.displayName)).join(', ');
 
   async function onInvite() {
-    const code = await invite.mutateAsync();
-    await Share.share({ message: `Join our budget with code ${code}` });
+    try {
+      const code = await invite.mutateAsync();
+      await Share.share({ message: `Join our budget with code ${formatInviteCode(code)}` });
+    } catch {
+      // shown through invite.error
+    }
   }
 
   return (
@@ -27,9 +32,9 @@ export default function SettingsScreen() {
         {!!names && <Text style={{ fontSize: 16, color: colors.text }}>{names}</Text>}
       </Card>
       <Card>
-        <Muted>Invite your partner with a code. Codes work once and last 7 days.</Muted>
+        <Muted>Invite your partner with a code. It works once, for 7 days, and making a new one cancels the old one.</Muted>
         {invite.data && (
-          <Text selectable style={{ fontSize: 34, fontWeight: '700', letterSpacing: 6, textAlign: 'center', color: colors.text }}>{invite.data}</Text>
+          <Text selectable adjustsFontSizeToFit numberOfLines={1} style={{ fontSize: 30, fontWeight: '700', letterSpacing: 3, textAlign: 'center', color: colors.text }}>{formatInviteCode(invite.data)}</Text>
         )}
         <Button title="Invite partner" kind="secondary" onPress={onInvite} loading={invite.isPending} />
       </Card>

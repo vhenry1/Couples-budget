@@ -22,15 +22,25 @@ type Deps = { fetch?: typeof fetch; store: KeyValueStore; now?: () => number };
 
 export function createAuth(baseUrl: string, { fetch: f = fetch, store, now = Date.now }: Deps) {
   let jwt: { value: string; at: number } | null = null;
+  let pendingJwt: Promise<string | null> | null = null;
+  // Better Auth rejects cookie-carrying POSTs without an Origin; React Native sends none, so use the auth
+  // service's own origin, which Better Auth always trusts.
+  const origin = new URL(baseUrl).origin;
 
   const cookie = () => store.getItemAsync(COOKIE_KEY);
+  const forget = async () => { await store.deleteItemAsync(COOKIE_KEY); jwt = null; };
 
-  async function call(path: string, init: { method?: string; body?: unknown } = {}) {
-    const c = await cookie();
+  async function call(path: string, init: { method?: string; body?: unknown; withCookie?: boolean } = {}) {
+    const method = init.method ?? 'GET';
+    const c = init.withCookie === false ? null : await cookie();
     return f(`${baseUrl}${path}`, {
-      method: init.method ?? 'GET',
+      method,
       credentials: 'omit',
-      headers: { 'Content-Type': 'application/json', ...(c ? { Cookie: c } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(c ? { Cookie: c } : {}),
+        ...(method !== 'GET' ? { Origin: origin } : {}),
+      },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   }
@@ -44,7 +54,8 @@ export function createAuth(baseUrl: string, { fetch: f = fetch, store, now = Dat
   }
 
   async function authenticate(path: string, body: object): Promise<SessionUser> {
-    const res = await call(path, { method: 'POST', body });
+    await forget(); // a stale cookie on sign-in makes Better Auth refuse the request
+    const res = await call(path, { method: 'POST', body, withCookie: false });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const code = String(json.code ?? '');
@@ -62,27 +73,31 @@ export function createAuth(baseUrl: string, { fetch: f = fetch, store, now = Dat
 
     async signOut(): Promise<void> {
       if (await cookie()) await call('/sign-out', { method: 'POST', body: {} }).catch(() => undefined);
-      await store.deleteItemAsync(COOKIE_KEY);
-      jwt = null;
+      await forget();
     },
 
     async getSession(): Promise<SessionUser | null> {
       if (!(await cookie())) return null;
       const res = await call('/get-session');
-      if (!res.ok) return null;
+      if (res.status === 401) { await forget(); return null; }
+      if (!res.ok) throw new AppError('network', "Couldn't reach the server. Check your connection and try again.");
       const json = await res.json().catch(() => null);
-      return json?.user ?? null;
+      if (!json?.user) { await forget(); return null; } // session expired or revoked
+      return json.user;
     },
 
     /** JWT for the Data API, or null when signed out. Cached until shortly before expiry. */
     async getJwt(): Promise<string | null> {
       if (jwt && now() - jwt.at < JWT_REFRESH_MS) return jwt.value;
-      if (!(await cookie())) return null;
-      const res = await call('/token');
-      if (!res.ok) return null;
-      const { token } = await res.json();
-      jwt = { value: token, at: now() };
-      return token;
+      pendingJwt ??= (async () => {
+        if (!(await cookie())) return null;
+        const res = await call('/token');
+        if (!res.ok) return null;
+        const token = (await res.json().catch(() => null))?.token ?? null;
+        if (token) jwt = { value: token, at: now() };
+        return token;
+      })().finally(() => { pendingJwt = null; });
+      return pendingJwt;
     },
   };
 }

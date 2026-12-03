@@ -13,7 +13,7 @@ describe('household setup', () => {
     const A = await seedHousehold(db, 'user-a', 'A');
     const members = await asUser(db, 'user-a', (q) => q(`select user_id, role, display_name from household_members`));
     expect(members).toEqual([{ user_id: 'user-a', role: 'owner', display_name: 'A person' }]);
-    expect(A.invite).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    expect(A.invite).toMatch(/^[A-HJ-NP-Z2-9]{10}$/);
   });
 
   it('partner joins with a code and both see the same household', async () => {
@@ -70,5 +70,30 @@ describe('household setup', () => {
 
   it('signed-out callers cannot use the household functions', async () => {
     await expect(asUser(db, null, (q) => q(`select public.create_household('x', 'y')`))).rejects.toThrow(/permission denied/);
+  });
+
+  it('creates the starter categories with the household', async () => {
+    const id = await asUser(db, 'user-n', (q) => q(`select public.create_household('N', 'Nia') as id`).then((r) => r[0].id));
+    const cats = await asUser(db, 'user-n', (q) => q(`select name from categories where household_id = $1 order by sort_order`, [id]));
+    expect(cats.map((c) => c.name)).toEqual(['Groceries', 'Rent', 'Bills', 'Fun', 'Other']);
+  });
+
+  it('keeps only the newest invite code working', async () => {
+    const A = await seedHousehold(db, 'user-a', 'A');
+    const newer = await asUser(db, 'user-a', (q) => q(`select public.create_invite() as code`).then((r) => r[0].code));
+    await expect(join('user-b', A.invite)).rejects.toThrow(/invalid_code/);
+    expect(await join('user-b', newer)).toBe(A.household);
+  });
+
+  it('accepts a code typed with a dash', async () => {
+    const A = await seedHousehold(db, 'user-a', 'A');
+    expect(await join('user-b', `${A.invite.slice(0, 5)}-${A.invite.slice(5)}`)).toBe(A.household);
+  });
+
+  it('lets only two people into a household', async () => {
+    const A = await seedHousehold(db, 'user-a', 'A');
+    await join('user-b', A.invite);
+    const another = await asUser(db, 'user-a', (q) => q(`select public.create_invite() as code`).then((r) => r[0].code));
+    await expect(join('user-c', another)).rejects.toThrow(/household_full/);
   });
 });

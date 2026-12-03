@@ -48,11 +48,23 @@ describe('AddExpenseScreen', () => {
     expect(save()).toBeEnabled();
   });
 
-  it('explains an invalid amount', async () => {
+  it('shows no error while typing $0.50', async () => {
     await renderWithClient(<AddExpenseScreen />);
     await screen.findByText('Fun');
+    await fireEvent.press(screen.getByText('Fun'));
+    for (const k of ['0', '.', '5']) {
+      await key(k);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('keeps Save disabled for a $0 amount', async () => {
+    await renderWithClient(<AddExpenseScreen />);
+    await screen.findByText('Fun');
+    await fireEvent.press(screen.getByText('Fun'));
     await key('0');
-    expect(screen.getByText('Amount must be more than $0.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('allows at most two decimal places on the keypad', async () => {

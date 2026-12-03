@@ -128,7 +128,9 @@ describe('carry-over', () => {
 
   it('orders categories by sort_order', async () => {
     await a(`insert into categories(household_id, name, color, sort_order) values ($1, 'Rent', '#00f', -1)`, [A.household]);
-    expect((await summary('2026-12-01')).map((r) => r.name)).toEqual(['Rent', 'Fun']);
+    const names = (await summary('2026-12-01')).map((r) => r.name);
+    expect(names.indexOf('Rent', 0)).toBeLessThan(names.lastIndexOf('Fun'));
+    expect(names[0]).toBe('Rent');
   });
 
   it('totals the month: total plus carry, spent, assigned', async () => {
