@@ -11,11 +11,10 @@ export function useMembers(householdId: string | undefined) {
   return useQuery({ queryKey: ['members', householdId], queryFn: () => listMembers(householdId!), enabled: !!householdId });
 }
 
+/** Doesn't refresh the household on success: setup shows the invite code first, then refreshes. */
 export function useCreateHousehold() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, displayName }: { name: string; displayName: string }) => createHousehold(name, displayName),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['household'] }),
   });
 }
 
