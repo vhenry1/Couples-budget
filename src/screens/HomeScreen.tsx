@@ -48,7 +48,7 @@ export default function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         contentContainerStyle={{ padding: space(5), gap: space(4), paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={summary.isRefetching} onRefresh={() => summary.refetch()} />}>
+        refreshControl={<RefreshControl refreshing={summary.isRefetching} onRefresh={() => { void summary.refetch(); }} />}>
         <MonthSwitcher month={month} onChange={setMonth} />
         {summary.isPending && <ActivityIndicator />}
         <ErrorText error={summary.error} />
