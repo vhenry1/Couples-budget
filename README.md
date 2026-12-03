@@ -1,56 +1,62 @@
-# Welcome to your Expo app 👋
+# Couples Budget
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A shared budget app for two partners. Each person has their own login, and the two accounts share one household. Every month has a total split into categories, unspent category money carries over to the next month, and expenses are logged by hand in about 3 taps.
 
-## Get started
+Built with Expo (iOS and Android) and Neon Postgres. Neon handles sign-in, the Data API, and row-level security, so there is no server of its own.
 
-1. Install dependencies
+- Design: `docs/superpowers/specs/2026-12-02-couples-budget-design.md`
+- Plan: `docs/superpowers/plans/2026-12-03-couples-budget.md`
 
-   ```bash
-   npm install
-   ```
+## 1. Set up Neon (once)
 
-2. Start the app
+1. In the [Neon Console](https://console.neon.tech), create a project in an AWS region.
+2. Turn on **Auth** (Managed Better Auth) and the **Data API**. Choose Managed Better Auth as the Data API's auth provider.
+3. Create two branches: `dev` (for the app) and `test` (for tests).
+4. Copy `.env.example` to `.env` and fill it in from the Console. Keep `.env` on your machine: it's git-ignored, so never commit it or paste it anywhere.
 
-   ```bash
-   npx expo start
-   ```
+| Variable | Where it comes from | Used by |
+|---|---|---|
+| `EXPO_PUBLIC_NEON_AUTH_URL` | dev branch → Auth → Auth URL | the app |
+| `EXPO_PUBLIC_NEON_DATA_API_URL` | dev branch → Data API → URL (ends in `/rest/v1`) | the app |
+| `DATABASE_URL` | dev branch → Connection string (owner) | migrations only |
+| `TEST_DATABASE_URL`, `TEST_NEON_AUTH_URL`, `TEST_NEON_DATA_API_URL` | the same values from the `test` branch | Neon-backed tests (coming later) |
 
-In the output, you'll find options to open the app in a
+The owner connection strings must never get an `EXPO_PUBLIC_` prefix, because anything with that prefix is bundled into the app.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+5. Apply the database setup to each branch:
 
 ```bash
-npm run reset-project
+npm install
+npx drizzle-kit migrate                                # dev (uses DATABASE_URL)
+DATABASE_URL="$TEST_DATABASE_URL" npx drizzle-kit migrate  # test
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+6. In the Console, open the **Data API Advisor** and check that it reports no errors.
 
-### Other setup steps
+## 2. Run the app
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx expo install --fix   # line package versions up with the Expo SDK
+npx expo start           # scan the QR code with Expo Go on your iPhone
+npx expo start --android # Android emulator or device
+```
 
-## Learn more
+## 3. Tests
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm run test:app   # app logic and screens (Jest)
+npm run test:db    # database security and budget math (Vitest, local in-memory Postgres)
+npm run typecheck
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+The database tests run every migration against an in-memory Postgres (PGlite). They mimic Neon's `authenticated` role and its `auth.user_id()` function, so the security rules and the carry-over math can be tested offline.
 
-## Join the community
+## How the data stays private
 
-Join our community of developers creating universal apps.
+- Every table has row-level security turned on. People can only read or write rows for a household they belong to (`is_member()`).
+- Creating a household, joining one, and making invite codes all go through database functions, so nobody can add themselves to someone else's household.
+- Nobody can change who logged an expense, and no expense can be moved into another household.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## How carry-over works
+
+For each category, money available this month = this month's amount + everything left over (or overspent) in earlier budget months. The leftover is recalculated every time instead of saved, so editing an old expense updates every later month. When a new month is opened for the first time, it copies the previous month's budget.

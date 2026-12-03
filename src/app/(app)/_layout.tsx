@@ -23,6 +23,7 @@ export default function AppLayout() {
       <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
       <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
       <Stack.Screen name="budget" options={{ title: 'Budget' }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
     </Stack>
   );
 }
