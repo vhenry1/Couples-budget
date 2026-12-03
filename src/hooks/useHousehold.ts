@@ -26,4 +26,4 @@ export function useJoinHousehold() {
   });
 }
 
-export const useCreateInvite = () => useMutation({ mutationFn: createInvite });
+export const useCreateInvite = () => useMutation({ mutationFn: () => createInvite() });

@@ -19,6 +19,9 @@ export default function AppLayout() {
       headerShadowVisible: false, contentStyle: { backgroundColor: colors.bg },
     }}>
       <Stack.Screen name="index" options={{ title: household.data?.name ?? '', headerRight: () => <SettingsLink /> }} />
+      <Stack.Screen name="add-expense" options={{ title: 'Add expense', presentation: 'modal' }} />
+      <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
+      <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
     </Stack>
   );
 }

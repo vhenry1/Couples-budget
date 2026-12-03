@@ -29,5 +29,5 @@ export function useUpdateExpense(householdId: string) {
 
 export function useDeleteExpense(householdId: string) {
   const invalidate = useInvalidateBudget();
-  return useMutation({ mutationFn: deleteExpense, onSuccess: () => invalidate(householdId) });
+  return useMutation({ mutationFn: (id: string) => deleteExpense(id), onSuccess: () => invalidate(householdId) });
 }
