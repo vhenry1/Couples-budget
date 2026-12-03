@@ -9,34 +9,31 @@ Built with Expo (iOS and Android) and Neon Postgres. Neon handles sign-in, the D
 
 ## 1. Set up Neon (once)
 
-1. In the [Neon Console](https://console.neon.tech), create a project in an AWS region.
-2. Turn on **Auth** (Managed Better Auth) and the **Data API**. Choose Managed Better Auth as the Data API's auth provider.
-3. Create two branches: `dev` (for the app) and `test` (for tests).
-4. Copy `.env.example` to `.env` and fill it in from the Console. Keep `.env` on your machine: it's git-ignored, so never commit it or paste it anywhere.
-
-| Variable | Where it comes from | Used by |
-|---|---|---|
-| `EXPO_PUBLIC_NEON_AUTH_URL` | dev branch → Auth → Auth URL | the app |
-| `EXPO_PUBLIC_NEON_DATA_API_URL` | dev branch → Data API → URL (ends in `/rest/v1`) | the app |
-| `DATABASE_URL` | dev branch → Connection string (owner) | migrations only |
-| `TEST_DATABASE_URL`, `TEST_NEON_AUTH_URL`, `TEST_NEON_DATA_API_URL` | the same values from the `test` branch | Neon-backed tests (coming later) |
-
-The owner connection strings must never get an `EXPO_PUBLIC_` prefix, because anything with that prefix is bundled into the app.
-
-5. Apply the database setup to each branch:
+`neon.ts` declares the services: Postgres, Managed Better Auth (`auth: true`) and the Data API (`dataApi: true`).
 
 ```bash
 npm install
-npx drizzle-kit migrate                                # dev (uses DATABASE_URL)
-DATABASE_URL="$TEST_DATABASE_URL" npx drizzle-kit migrate  # test
+npm i -g neon@latest
+neon init -y --org-id org-misty-mountain-32333847 --project-id quiet-paper-48997088 --branch production --services postgres,auth
+neon deploy          # provisions the services and writes .env.local
+npm run db:migrate   # creates the tables, security rules and budget functions
+npm run verify:neon  # end-to-end check: sign-up, household, invite, expense, privacy, sign-out
 ```
 
-6. In the Console, open the **Data API Advisor** and check that it reports no errors.
+`neon deploy` writes these to `.env.local` (git-ignored):
+
+| Variable | Used by |
+|---|---|
+| `NEON_AUTH_BASE_URL`, `NEON_DATA_API_URL` | the app, through `app.config.ts` (public URLs) |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | migrations and `verify:neon` only — never reaches the app |
+
+Afterwards, in the Neon Console, the **Data API Advisor** should show no errors.
 
 ## 2. Run the app
 
 ```bash
 npx expo install --fix   # line package versions up with the Expo SDK
+npm run build            # bundles iOS and Android (expo export)
 npx expo start           # scan the QR code with Expo Go on your iPhone
 npx expo start --android # Android emulator or device
 ```
