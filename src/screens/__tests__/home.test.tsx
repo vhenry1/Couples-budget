@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as budget from '../../api/budget';
 import * as households from '../../api/households';
+import * as bank from '../../api/bank';
+import { router } from 'expo-router';
 import HomeScreen from '../HomeScreen';
 import { setSelectedMonth } from '../../hooks/useSelectedMonth';
 import { renderWithClient } from '../../test/render';
@@ -8,6 +10,8 @@ import { renderWithClient } from '../../test/render';
 jest.mock('../../lib/neon', () => ({ auth: { getSession: jest.fn(async () => ({ id: 'u1', name: 'J' })) }, db: {} }));
 jest.mock('../../api/budget');
 jest.mock('../../api/households');
+jest.mock('../../api/bank');
+jest.mock('../../lib/config', () => ({ bankConfig: () => ({ tellerApplicationId: 'a', tellerEnv: 'sandbox', functionUrl: 'https://f' }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
 const api = budget as jest.Mocked<typeof budget>;
 
@@ -23,6 +27,7 @@ beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date(2026, 11, 3, 12));
   setSelectedMonth('2026-12-01');
   (households.myHousehold as jest.Mock).mockResolvedValue({ id: 'h1', name: 'Our place' });
+  (bank.inboxCount as jest.Mock).mockResolvedValue(0);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -77,5 +82,28 @@ describe('HomeScreen', () => {
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(await screen.findByText('January 2027')).toBeTruthy();
     await waitFor(() => expect(api.monthSummary).toHaveBeenLastCalledWith('h1', '2027-01-01'));
+  });
+
+  it('shows the review banner with the count and opens the inbox', async () => {
+    api.monthSummary.mockResolvedValue(summary());
+    (bank.inboxCount as jest.Mock).mockResolvedValue(3);
+    await renderWithClient(<HomeScreen />);
+    await fireEvent.press(await screen.findByText('3 purchases to review'));
+    expect(router.push).toHaveBeenCalledWith('/inbox');
+  });
+
+  it('uses the singular for one purchase', async () => {
+    api.monthSummary.mockResolvedValue(summary());
+    (bank.inboxCount as jest.Mock).mockResolvedValue(1);
+    await renderWithClient(<HomeScreen />);
+    expect(await screen.findByText('1 purchase to review')).toBeTruthy();
+  });
+
+  it('hides the banner when nothing is waiting', async () => {
+    api.monthSummary.mockResolvedValue(summary());
+    await renderWithClient(<HomeScreen />);
+    await screen.findByText('$1,240.00 of $3,000.00');
+    await waitFor(() => expect(bank.inboxCount).toHaveBeenCalled());
+    expect(screen.queryByText(/to review/)).toBeNull();
   });
 });

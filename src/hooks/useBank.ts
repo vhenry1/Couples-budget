@@ -3,6 +3,7 @@ import {
   acceptImport, disconnectBank, inboxCount, linkBank, listBankLinks, listInbox, matchImport, setAccountIncluded,
   skipImport, syncNow, unskipImport, type Enrollment,
 } from '../api/bank';
+import { bankConfig } from '../lib/config';
 import { useInvalidateBudget } from './useMonth';
 
 export const useBankLinks = (h: string | undefined) =>
@@ -11,8 +12,9 @@ export const useBankLinks = (h: string | undefined) =>
 export const useInbox = (h: string | undefined, status: 'new' | 'skipped') =>
   useQuery({ queryKey: ['inbox', h, status], queryFn: () => listInbox(h!, status), enabled: !!h });
 
+/** Only asks when bank import is set up, so households without it never query the bank tables. */
 export const useInboxCount = (h: string | undefined) =>
-  useQuery({ queryKey: ['inboxCount', h], queryFn: () => inboxCount(h!), enabled: !!h, refetchInterval: 30_000 });
+  useQuery({ queryKey: ['inboxCount', h], queryFn: () => inboxCount(h!), enabled: !!h && !!bankConfig(), refetchInterval: 30_000 });
 
 /** Anything that changes the inbox can change budgets (accepting adds an expense), so refresh all three. */
 function useInvalidateInbox(h: string) {
