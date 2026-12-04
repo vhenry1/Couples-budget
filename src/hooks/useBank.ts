@@ -38,7 +38,7 @@ export const useMatchImport = (h: string) =>
 export const useSkipImport = (h: string) => useInboxMutation(h, (id: string) => skipImport(id));
 export const useUnskipImport = (h: string) => useInboxMutation(h, (id: string) => unskipImport(id));
 
-function useBankMutation<V>(h: string, fn: (v: V) => Promise<unknown>) {
+function useBankMutation<V, R>(h: string, fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   const invalidate = useInvalidateInbox(h);
   return useMutation({

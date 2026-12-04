@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { Share, Text } from 'react-native';
 import { colors } from '../components/theme';
 import { Button, Card, ErrorText, Muted, Screen, Title } from '../components/ui';
 import { formatInviteCode } from '../lib/invite';
 import { useCreateInvite, useHousehold, useMembers } from '../hooks/useHousehold';
 import { useSession, useSignOut } from '../hooks/useSession';
+import { bankConfig } from '../lib/config';
 
 export default function SettingsScreen() {
   const session = useSession();
@@ -38,6 +40,12 @@ export default function SettingsScreen() {
         )}
         <Button title="Invite partner" kind="secondary" onPress={onInvite} loading={invite.isPending} />
       </Card>
+      {bankConfig() && (
+        <Card>
+          <Muted>Link your banks and new purchases land in an inbox for you to sort.</Muted>
+          <Button title="Bank accounts" kind="secondary" onPress={() => router.push('/bank')} />
+        </Card>
+      )}
       <ErrorText error={invite.error ?? signOut.error} />
       <Button title="Sign out" kind="danger" onPress={() => signOut.mutate([])} loading={signOut.isPending} />
       <Muted>Signed in as {session.data?.email ?? ''}</Muted>
