@@ -8,3 +8,13 @@ export function neonConfig(): { authUrl: string; dataApiUrl: string } {
   }
   return { authUrl: extra.neonAuthUrl, dataApiUrl: extra.neonDataApiUrl };
 }
+
+export type BankConfig = { tellerApplicationId: string; tellerEnv: 'sandbox' | 'development' | 'production'; functionUrl: string };
+
+/** Teller + bank function settings, or null when bank import isn't set up (the UI then hides it). */
+export function bankConfig(): BankConfig | null {
+  const extra = (Constants.expoConfig?.extra ?? {}) as { tellerApplicationId?: string; tellerEnv?: string; bankFunctionUrl?: string };
+  if (!extra.tellerApplicationId || !extra.bankFunctionUrl) return null;
+  const env = extra.tellerEnv === 'development' || extra.tellerEnv === 'production' ? extra.tellerEnv : 'sandbox';
+  return { tellerApplicationId: extra.tellerApplicationId, tellerEnv: env, functionUrl: extra.bankFunctionUrl.replace(/\/$/, '') };
+}
