@@ -24,6 +24,8 @@ export default function AppLayout() {
       <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
       <Stack.Screen name="budget" options={{ title: 'Budget' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="bank" options={{ title: 'Bank accounts' }} />
+      <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
     </Stack>
   );
 }

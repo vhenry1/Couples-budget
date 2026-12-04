@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Local helper: get a Teller *sandbox* access token for `npm run verify:bank`.
+     Run `npm run teller:sandbox`, open the page, enter your Teller Application ID, connect with
+     username "username" / password "password". Sandbox tokens reach no real bank. -->
+<html>
+<head><meta charset="utf-8"><title>Teller sandbox token</title>
+<style>body{font-family:system-ui;max-width:560px;margin:40px auto;padding:0 16px}input,button{font-size:16px;padding:8px}code{word-break:break-all;background:#eee;padding:4px}</style></head>
+<body>
+<h1>Teller sandbox token</h1>
+<p><input id="app" placeholder="Teller Application ID (app_…)" size="36"> <button id="go">Connect sandbox bank</button></p>
+<p id="out"></p>
+<script src="https://cdn.teller.io/connect/connect.js"></script>
+<script>
+  document.getElementById('go').onclick = function () {
+    TellerConnect.setup({
+      applicationId: document.getElementById('app').value.trim(),
+      environment: 'sandbox',
+      products: ['transactions'],
+      onSuccess: function (e) {
+        var out = document.getElementById('out');
+        out.textContent = '';
+        out.append('Add this line to .env.local: ');
+        var c = document.createElement('code');
+        c.textContent = 'TELLER_SANDBOX_TOKEN=' + e.accessToken;
+        out.append(c);
+      },
+    }).open();
+  };
+</script>
+</body>
+</html>

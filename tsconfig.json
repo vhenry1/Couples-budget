@@ -22,6 +22,9 @@
     "expo-env.d.ts"
   ],
   "exclude": [
-    "tests/db"
+    "tests/db",
+    "tests/functions",
+    "functions",
+    "scripts"
   ]
 }

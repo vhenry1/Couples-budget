@@ -6,7 +6,8 @@ describe('schema', () => {
     const { rows } = await db.query<{ table_name: string }>(
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`);
     expect(rows.map((r) => r.table_name)).toEqual([
-      'categories', 'category_budgets', 'expenses', 'household_invites', 'household_members', 'households', 'monthly_budgets',
+      'bank_accounts', 'bank_links', 'categories', 'category_budgets', 'expenses', 'household_invites', 'household_members',
+      'households', 'imported_transactions', 'monthly_budgets',
     ]);
   });
 

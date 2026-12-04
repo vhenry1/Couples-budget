@@ -45,3 +45,4 @@ example
 .env
 .env*.local
 .superpowers/
+.neon

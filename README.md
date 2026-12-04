@@ -9,34 +9,58 @@ Built with Expo (iOS and Android) and Neon Postgres. Neon handles sign-in, the D
 
 ## 1. Set up Neon (once)
 
-1. In the [Neon Console](https://console.neon.tech), create a project in an AWS region.
-2. Turn on **Auth** (Managed Better Auth) and the **Data API**. Choose Managed Better Auth as the Data API's auth provider.
-3. Create two branches: `dev` (for the app) and `test` (for tests).
-4. Copy `.env.example` to `.env` and fill it in from the Console. Keep `.env` on your machine: it's git-ignored, so never commit it or paste it anywhere.
-
-| Variable | Where it comes from | Used by |
-|---|---|---|
-| `EXPO_PUBLIC_NEON_AUTH_URL` | dev branch → Auth → Auth URL | the app |
-| `EXPO_PUBLIC_NEON_DATA_API_URL` | dev branch → Data API → URL (ends in `/rest/v1`) | the app |
-| `DATABASE_URL` | dev branch → Connection string (owner) | migrations only |
-| `TEST_DATABASE_URL`, `TEST_NEON_AUTH_URL`, `TEST_NEON_DATA_API_URL` | the same values from the `test` branch | Neon-backed tests (coming later) |
-
-The owner connection strings must never get an `EXPO_PUBLIC_` prefix, because anything with that prefix is bundled into the app.
-
-5. Apply the database setup to each branch:
+`neon.ts` declares the services: Postgres, Managed Better Auth (`auth: true`) and the Data API (`dataApi: true`).
 
 ```bash
 npm install
-npx drizzle-kit migrate                                # dev (uses DATABASE_URL)
-DATABASE_URL="$TEST_DATABASE_URL" npx drizzle-kit migrate  # test
+npm i -g neon@latest
+neon init -y --org-id org-misty-mountain-32333847 --project-id quiet-paper-48997088 --branch production --services postgres,auth
+neon deploy          # provisions the services and writes .env.local
+npm run db:migrate   # creates the tables, security rules and budget functions
+npm run verify:neon  # end-to-end check: sign-up, household, invite, expense, privacy, sign-out
 ```
 
-6. In the Console, open the **Data API Advisor** and check that it reports no errors.
+`neon deploy` writes these to `.env.local` (git-ignored):
+
+| Variable | Used by |
+|---|---|
+| `NEON_AUTH_BASE_URL`, `NEON_DATA_API_URL` | the app, through `app.config.ts` (public URLs) |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | migrations and `verify:neon` only — never reaches the app |
+
+Afterwards, in the Neon Console, the **Data API Advisor** should show no errors.
+
+## Bank import (Teller)
+
+Each partner can link banks. New posted purchases land in a shared **Inbox**: tap a category to turn one into an expense, tap "Already logged" if you typed it in yourself, or skip it. A Neon Function (`functions/bank`) is the only code that holds Teller credentials or bank tokens. It syncs every 6 hours and whenever you tap "Sync now".
+
+1. **Create a Teller app** at [teller.io](https://teller.io) (the free developer tier covers 100 live connections). Note the **Application ID**, and download the **certificate** and **private key**. These are only needed for real banks, not sandbox.
+2. **Add to `.env.local`:**
+   ```
+   TELLER_APPLICATION_ID=app_...
+   TELLER_ENV=sandbox
+   TOKEN_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
+   ```
+   Keep `TOKEN_ENCRYPTION_KEY` safe and never change it. Bank tokens that are already stored can't be read without it.
+3. **Deploy:**
+   ```bash
+   npm run db:migrate                 # adds the bank tables
+   neon deploy --env .env.local       # deploys the `bank` function and its 6-hourly sync
+   neon functions get bank            # if the app can't find the function, put invocation_url in BANK_FUNCTION_URL
+   ```
+   Functions run in aws-us-east-1/2, aws-eu-central-1 and aws-ap-southeast-1. `neon deploy` says so if your project is elsewhere.
+4. **Check it end to end with fake banks:**
+   ```bash
+   npm run teller:sandbox   # open http://localhost:5173, connect with username / password, copy the token line into .env.local
+   npm run verify:bank
+   ```
+   The check also prints raw sandbox transactions. Make sure purchases come through with the sign `OUTFLOW_SIGN` in `functions/bank/normalize.ts` expects. If they don't, change that one constant and the import picks up deposits instead of purchases.
+5. **Switch to real banks:** set `TELLER_ENV=development`, `TELLER_CERT` and `TELLER_KEY` (the PEM contents; `\n` escapes are fine on one line), then run `neon deploy --env .env.local` again and restart Expo.
 
 ## 2. Run the app
 
 ```bash
 npx expo install --fix   # line package versions up with the Expo SDK
+npm run build            # bundles iOS and Android (expo export)
 npx expo start           # scan the QR code with Expo Go on your iPhone
 npx expo start --android # Android emulator or device
 ```

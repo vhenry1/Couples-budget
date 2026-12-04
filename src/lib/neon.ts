@@ -2,9 +2,12 @@
 import { createClient } from '@neondatabase/neon-js';
 import * as SecureStore from 'expo-secure-store';
 import { createAuth } from './auth';
+import { neonConfig } from './config';
 
-export const auth = createAuth(process.env.EXPO_PUBLIC_NEON_AUTH_URL!, { store: SecureStore });
+const { authUrl, dataApiUrl } = neonConfig();
+
+export const auth = createAuth(authUrl, { store: SecureStore });
 
 export const db = createClient({
-  dataApi: { url: process.env.EXPO_PUBLIC_NEON_DATA_API_URL!, getToken: auth.getJwt },
+  dataApi: { url: dataApiUrl, getToken: auth.getJwt },
 });

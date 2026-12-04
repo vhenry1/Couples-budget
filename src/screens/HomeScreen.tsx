@@ -5,6 +5,7 @@ import { MonthSwitcher } from '../components/MonthSwitcher';
 import { ProgressBar } from '../components/ProgressBar';
 import { colors, space } from '../components/theme';
 import { Button, Card, ErrorText, Muted } from '../components/ui';
+import { useInboxCount } from '../hooks/useBank';
 import { useHousehold } from '../hooks/useHousehold';
 import { useMonth } from '../hooks/useMonth';
 import { useSelectedMonth } from '../hooks/useSelectedMonth';
@@ -40,6 +41,7 @@ export default function HomeScreen() {
   const household = useHousehold();
   const [month, setMonth] = useSelectedMonth();
   const summary = useMonth(household.data?.id, month);
+  const toReview = useInboxCount(household.data?.id).data ?? 0;
   const s = summary.data;
   const prevShort = monthLabel(addMonths(month, -1)).slice(0, 3);
   const empty = s && s.totalCents === 0 && s.lines.every((l) => l.budgetedCents === 0 && l.carriedCents === 0);
@@ -50,6 +52,15 @@ export default function HomeScreen() {
         contentContainerStyle={{ padding: space(5), gap: space(4), paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={summary.isRefetching} onRefresh={() => { void summary.refetch(); }} />}>
         <MonthSwitcher month={month} onChange={setMonth} />
+        {toReview > 0 && (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/inbox')}
+            style={{ backgroundColor: colors.primary, borderRadius: 12, padding: space(3.5), flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: '600' }}>
+              {toReview} {toReview === 1 ? 'purchase' : 'purchases'} to review
+            </Text>
+            <Text style={{ color: colors.primaryText, fontSize: 16 }}>›</Text>
+          </Pressable>
+        )}
         {summary.isPending && <ActivityIndicator />}
         <ErrorText error={summary.error} />
         {s && (

@@ -4,6 +4,9 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
+    "@neon/config": "^1.14.16",
+    "@neon/env": "^2.1.19",
+    "@neon/functions": "^0.11.0",
     "@neondatabase/neon-js": "^0.9.0-beta",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.1",
@@ -20,6 +23,8 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -28,18 +33,23 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-webview": "^14.0.1",
+    "react-native-worklets": "0.13.0",
+    "undici": "^8.14.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
@@ -51,7 +61,12 @@
     "lint": "expo lint",
     "test:app": "jest",
     "test:db": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "expo export --platform ios --platform android --output-dir dist",
+    "db:migrate": "drizzle-kit migrate",
+    "verify:neon": "tsx scripts/verify-neon.ts",
+    "verify:bank": "tsx scripts/verify-bank.ts",
+    "teller:sandbox": "npx --yes serve scripts/teller -l 5173"
   },
   "private": true
 }

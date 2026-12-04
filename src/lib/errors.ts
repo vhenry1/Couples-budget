@@ -15,6 +15,12 @@ const FRIENDLY: Record<string, string> = {
   invalid_credentials: 'Wrong email or password.',
   user_exists: 'An account with that email already exists.',
   household_full: 'That household already has two people in it.',
+  already_decided: 'Your partner already sorted this one.',
+  already_linked: 'That expense is already matched to another purchase.',
+  teller_unavailable: "Couldn't reach your bank. Try again in a bit.",
+  enrollment_belongs_elsewhere: 'That bank is already linked to another household.',
+  bank_not_configured: "Bank linking isn't set up yet.",
+  not_found: "That bank link wasn't found.",
 };
 
 /** Turns a Data API ({ message }) or auth error into an AppError. */
