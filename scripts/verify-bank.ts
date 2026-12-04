@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { config } from 'dotenv';
 import pg from 'pg';
 import { createAuth, type KeyValueStore } from '../src/lib/auth';
+import { OUTFLOW_SIGN, signCheck } from '../functions/bank/normalize';
 
 config({ path: ['.env.local', '.env'], quiet: true });
 const { NEON_AUTH_BASE_URL, NEON_DATA_API_URL, TELLER_SANDBOX_TOKEN } = process.env;
@@ -70,11 +71,20 @@ async function main() {
     assert.ok(accounts.length > 0, 'sandbox token has no accounts');
     const enrollmentId = accounts[0].enrollment_id;
     const institutionName = accounts[0].institution.name;
-    for (const a of accounts.slice(0, 2)) {
-      const txs = await teller(`/accounts/${a.id}/transactions?count=5`);
+    let purchases = 0;
+    for (const a of accounts) {
+      const txs = await teller(`/accounts/${a.id}/transactions?count=50`);
       console.log(`  ${a.type}/${a.subtype} ${a.name}:`);
-      for (const t of txs) console.log(`    ${t.date}  ${String(t.amount).padStart(9)}  ${t.type.padEnd(14)} ${t.status.padEnd(8)} ${t.description}`);
+      for (const t of txs.slice(0, 5)) {
+        console.log(`    ${t.date}  ${String(t.amount).padStart(9)}  ${t.type.padEnd(14)} ${String(t.details?.category).padEnd(13)} ${t.status.padEnd(8)} ${t.description}`);
+      }
+      const check = signCheck(txs, a);
+      purchases += check.purchases;
+      assert.equal(check.incomeAsSpending, 0,
+        `${a.type} account: ${check.incomeAsSpending} income transaction(s) would count as spending — OUTFLOW_SIGN.${a.type} (${OUTFLOW_SIGN[a.type as 'depository' | 'credit']}) looks wrong`);
     }
+    assert.ok(purchases > 0, 'no sandbox transaction was recognized as a purchase — check OUTFLOW_SIGN and SKIP_TYPES in functions/bank/normalize.ts');
+    ok(`sign check: ${purchases} purchase(s) recognized, no income counted as spending`);
 
     console.log('Bank function');
     const A = await user('a', 'Ana');
@@ -123,11 +133,11 @@ async function main() {
 
     assert.equal((await B.fn('DELETE', `/links/${linkId}`)).status, 204);
     const { rows } = await owner.query(`select status from bank_links where id = $1`, [linkId]);
-    assert.equal(rows[0].status, 'disconnected');
+    assert.equal(rows[0].status, 'removed');
     assert.equal((await owner.query(`select 1 from private.bank_tokens where link_id = $1`, [linkId])).rowCount, 0);
     ok('disconnect revokes Teller access and deletes the token');
 
-    console.log('\nBank import checks passed. Compare the raw amounts above with OUTFLOW_SIGN in functions/bank/normalize.ts.');
+    console.log('\nBank import checks passed.');
   } finally {
     if (household) await owner.query('delete from households where id = $1', [household]);
     const t = await owner.query(`select to_regclass('neon_auth."user"') as t`);

@@ -27,7 +27,7 @@ export async function listBankLinks(householdId: string): Promise<BankLink[]> {
     db.from('bank_accounts').select('id, link_id, name, last_four, subtype, include').eq('household_id', householdId).then(unwrap),
     memberNames(householdId),
   ]);
-  return (links as any[]).map((l) => ({
+  return (links as any[]).filter((l) => l.status !== 'removed').map((l) => ({
     id: l.id, institutionName: l.institution_name, ownerName: names.get(l.user_id) ?? 'Partner', status: l.status,
     enrollmentId: l.teller_enrollment_id, lastSyncedAt: l.last_synced_at, lastError: l.last_error,
     accounts: (accounts as any[]).filter((a) => a.link_id === l.id)

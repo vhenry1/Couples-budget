@@ -88,4 +88,15 @@ describe('bank api', () => {
     (globalThis as any).__extra = { tellerApplicationId: 'app_1' };
     expect(bankConfig()).toBeNull();
   });
+
+  it('leaves out banks you removed yourself', async () => {
+    const { listBankLinks } = require('../bank');
+    tables.bank_links = [
+      { id: 'l1', user_id: 'u1', institution_name: 'Chase', teller_enrollment_id: 'e1', status: 'active', last_synced_at: null, last_error: null },
+      { id: 'l2', user_id: 'u1', institution_name: 'Old Bank', teller_enrollment_id: 'e2', status: 'removed', last_synced_at: null, last_error: null },
+    ];
+    tables.bank_accounts = [];
+    tables.household_members = [{ user_id: 'u1', display_name: 'J' }];
+    expect((await listBankLinks('h1')).map((l: any) => l.institutionName)).toEqual(['Chase']);
+  });
 });

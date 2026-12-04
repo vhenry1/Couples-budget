@@ -10,7 +10,8 @@ create table bank_links (
   user_id text not null,
   institution_name text not null,
   teller_enrollment_id text not null unique,
-  status text not null default 'active' check (status in ('active', 'disconnected')),
+  -- disconnected = the bank needs the person to sign in again; removed = they disconnected it themselves
+  status text not null default 'active' check (status in ('active', 'disconnected', 'removed')),
   last_synced_at timestamptz,
   last_error text,
   created_at timestamptz not null default now()

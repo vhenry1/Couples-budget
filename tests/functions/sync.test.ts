@@ -122,6 +122,17 @@ describe('bank sync', () => {
     expect((await sql(`select include from bank_accounts where id = 'acc_2'`))[0].include).toBe(false);
   });
 
+  it('keeps the link when the first sync fails for a passing reason', async () => {
+    const t = bank();
+    const real = t.teller.listTransactions;
+    t.teller.listTransactions = async () => { throw new Error('socket hang up'); };
+    const res = await linkEnrollment(sql, t.teller, key, enrollment(), today);
+    expect(res.imported).toBe(0);
+    expect((await sql(`select status, last_error from bank_links`))[0]).toEqual({ status: 'active', last_error: "Couldn't reach your bank. Try again in a bit." });
+    t.teller.listTransactions = real;
+    expect((await syncLink(sql, t.teller, key, res.linkId, today)).imported).toBe(2);
+  });
+
   it('refuses to move an enrollment to another household', async () => {
     const t = bank();
     await linkEnrollment(sql, t.teller, key, enrollment(), today);
@@ -143,8 +154,9 @@ describe('bank sync', () => {
     expect(await disconnectLink(sql, t.teller, key, A.household, linkId)).toBe(true);
     expect(t.calls.filter((c) => c.op === 'disconnect').map((c) => c.token)).toEqual(['tok_a']);
     expect(await sql(`select * from private.bank_tokens`)).toHaveLength(0);
-    expect((await sql(`select status from bank_links`))[0].status).toBe('disconnected');
+    expect((await sql(`select status from bank_links`))[0].status).toBe('removed');
     expect(await imports()).toHaveLength(2);
+    expect((await syncAll(sql, t.teller, key, today)).imported).toBe(0);
   });
 
   it('disconnectLink still finishes if Teller already dropped the enrollment', async () => {

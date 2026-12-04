@@ -55,7 +55,10 @@ export default function BankAccountsScreen() {
         <Card key={l.id}>
           <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{l.institutionName}</Text>
           {l.status === 'active' ? (
-            <Muted>{l.ownerName}'s · {l.lastSyncedAt ? `Synced ${timeAgo(l.lastSyncedAt)}` : 'Not synced yet'}</Muted>
+            <>
+              <Muted>{l.ownerName}'s · {l.lastSyncedAt ? `Synced ${timeAgo(l.lastSyncedAt)}` : 'Not synced yet'}</Muted>
+              {l.lastError && <Text style={{ color: colors.warning }}>{l.lastError}</Text>}
+            </>
           ) : (
             <>
               <Text style={{ color: colors.danger, fontWeight: '600' }}>Needs reconnecting</Text>

@@ -42,7 +42,6 @@ describe('toImportRow', () => {
   it.each([
     ['pending', { status: 'pending' as const }],
     ['transfer', { type: 'transfer' }],
-    ['card_payment', { type: 'card_payment' }],
     ['payment', { type: 'payment' }],
     ['income', { category: 'income' }],
     ['zero', { amount: '0.00' }],
@@ -50,8 +49,21 @@ describe('toImportRow', () => {
     expect(toImportRow(tx(o), checking)).toBeNull();
   });
 
+  it('imports card purchases, which Teller types as card_payment', () => {
+    expect(toImportRow(tx({ type: 'card_payment', amount: '-9.99' }), checking)?.amountCents).toBe(999);
+  });
+
   it('uses counterparty name as merchant, falling back to null', () => {
     expect(toImportRow(tx({ merchant: null }), checking)?.merchant).toBeNull();
     expect(toImportRow(tx({ merchant: '  ' }), checking)?.merchant).toBeNull();
+  });
+});
+
+describe('signCheck', () => {
+  it('flags income that would be counted as spending', async () => {
+    const { signCheck } = await import('../../functions/bank/normalize');
+    expect(signCheck([tx({ amount: '2500.00', category: 'income', type: 'deposit' })], checking).incomeAsSpending).toBe(0);
+    expect(signCheck([tx({ amount: '-2500.00', category: 'income', type: 'deposit' })], checking).incomeAsSpending).toBe(1);
+    expect(signCheck([tx({ amount: '-5.00' }), tx({ amount: '7.00' })], checking).purchases).toBe(1);
   });
 });

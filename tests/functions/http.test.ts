@@ -87,7 +87,7 @@ describe('bank function routes', () => {
     expect((await send('DELETE', `/links/${linkId}`, 'Bearer jwt-b')).status).toBe(404);
     expect((await send('DELETE', `/links/not-a-uuid`, 'Bearer jwt-a')).status).toBe(404);
     expect((await send('DELETE', `/links/${linkId}`, 'Bearer jwt-a')).status).toBe(204);
-    expect((await sql(`select status from bank_links`))[0].status).toBe('disconnected');
+    expect((await sql(`select status from bank_links`))[0].status).toBe('removed');
   });
 
   it('POST /cron without a valid trigger delivery is 401; with one it syncs all links', async () => {

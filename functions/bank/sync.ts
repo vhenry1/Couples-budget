@@ -46,7 +46,8 @@ export async function linkEnrollment(
       [a.id, linkId, input.householdId, a.name, a.last_four, a.type, a.subtype],
     );
   }
-  const { imported } = await syncLink(sql, teller, key, linkId, today);
+  // The link is saved either way; a failed first sync is recorded on it and retried later.
+  const imported = await syncLink(sql, teller, key, linkId, today).then((r) => r.imported, () => 0);
   return { linkId, imported };
 }
 
@@ -122,7 +123,7 @@ export async function syncAll(sql: Sql, teller: Teller, key: string, today: Date
   return syncLinks(sql, teller, key, links.map((l) => l.id), today);
 }
 
-/** Revokes Teller access and forgets the token; imported purchases stay. False if not this household's link. */
+/** Revokes Teller access and forgets the token; the link becomes 'removed' and imported purchases stay. False if not this household's link. */
 export async function disconnectLink(sql: Sql, teller: Teller, key: string, householdId: string, linkId: string): Promise<boolean> {
   const [link] = await sql(
     `select l.id, t.token_ciphertext from bank_links l left join private.bank_tokens t on t.link_id = l.id
@@ -138,6 +139,6 @@ export async function disconnectLink(sql: Sql, teller: Teller, key: string, hous
     }
   }
   await sql(`delete from private.bank_tokens where link_id = $1`, [linkId]);
-  await sql(`update bank_links set status = 'disconnected', last_error = null where id = $1`, [linkId]);
+  await sql(`update bank_links set status = 'removed', last_error = null where id = $1`, [linkId]);
   return true;
 }

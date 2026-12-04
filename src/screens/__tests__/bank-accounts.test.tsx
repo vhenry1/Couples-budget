@@ -58,7 +58,7 @@ describe('BankAccountsScreen', () => {
     expect(webview()).toBeTruthy();
     expect(screen.getByText('Cancel')).toBeTruthy();
     await act(async () => webview().onMessage({ nativeEvent: { data: JSON.stringify(
-      { type: 'success', accessToken: 'tok_1', enrollmentId: 'enr_2', institutionName: 'Wells Fargo' }) } }));
+      { type: 'success', accessToken: 'tok_1', enrollmentId: 'enr_2', institutionName: 'Wells Fargo' }), url: 'https://teller.io/' } }));
     await waitFor(() => expect(api.linkBank).toHaveBeenCalledWith({ accessToken: 'tok_1', enrollmentId: 'enr_2', institutionName: 'Wells Fargo' }));
     await waitFor(() => expect(screen.queryByText('Cancel')).toBeNull());
   });
@@ -101,5 +101,23 @@ describe('BankAccountsScreen', () => {
     await renderWithClient(<BankAccountsScreen />);
     await fireEvent.press(await screen.findByText('Sync now'));
     await waitFor(() => expect(api.syncNow).toHaveBeenCalled());
+  });
+
+  it('shows a sync problem on an active bank', async () => {
+    api.listBankLinks.mockResolvedValue([link({ lastError: "Couldn't reach your bank. Try again in a bit." })]);
+    await renderWithClient(<BankAccountsScreen />);
+    expect(await screen.findByText("Couldn't reach your bank. Try again in a bit.")).toBeTruthy();
+    expect(screen.queryByText('Needs reconnecting')).toBeNull();
+  });
+
+  it('only accepts Teller Connect messages from the Teller page', async () => {
+    api.linkBank.mockResolvedValue({ linkId: 'l2', imported: 0 });
+    await renderWithClient(<BankAccountsScreen />);
+    await fireEvent.press(await screen.findByText('Connect a bank'));
+    const msg = JSON.stringify({ type: 'success', accessToken: 'tok_x', enrollmentId: 'enr_x', institutionName: 'Evil' });
+    await act(async () => webview().onMessage({ nativeEvent: { data: msg, url: 'https://evil.example/page' } }));
+    expect(api.linkBank).not.toHaveBeenCalled();
+    await act(async () => webview().onMessage({ nativeEvent: { data: msg, url: 'https://teller.io/' } }));
+    await waitFor(() => expect(api.linkBank).toHaveBeenCalled());
   });
 });

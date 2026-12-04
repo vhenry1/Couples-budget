@@ -28,6 +28,11 @@ export function buildConnectHtml(o: Options): string {
 </script></body></html>`;
 }
 
+const PAGE_ORIGIN = 'https://teller.io';
+const isTellerPage = (url: string | undefined) => {
+  try { return !!url && new URL(url).origin === PAGE_ORIGIN; } catch { return false; }
+};
+
 const str = (v: unknown) => typeof v === 'string' && v.length > 0;
 
 /** Accepts only the three message shapes the page sends; anything else is ignored. */
@@ -47,8 +52,10 @@ export function TellerConnect({ onMessage: handle, ...o }: Options & { onMessage
     <WebView
       accessibilityLabel="Teller Connect"
       originWhitelist={['https://*']}
-      source={{ html: buildConnectHtml(o), baseUrl: 'https://teller.io' }}
+      source={{ html: buildConnectHtml(o), baseUrl: PAGE_ORIGIN }}
       onMessage={(e: WebViewMessageEvent): void => {
+        // Only the Teller page we loaded may report a connection, never a page it navigated to.
+        if (!isTellerPage(e.nativeEvent.url)) return;
         const m = parseConnectMessage(e.nativeEvent.data);
         if (m) handle(m);
       }}
