@@ -29,6 +29,33 @@ npm run verify:neon  # end-to-end check: sign-up, household, invite, expense, pr
 
 Afterwards, in the Neon Console, the **Data API Advisor** should show no errors.
 
+## Bank import (Teller)
+
+Each partner can link banks. New posted purchases land in a shared **Inbox**: tap a category to turn one into an expense, tap "Already logged" if you typed it in yourself, or skip it. A Neon Function (`functions/bank`) is the only code that holds Teller credentials or bank tokens. It syncs every 6 hours and whenever you tap "Sync now".
+
+1. **Create a Teller app** at [teller.io](https://teller.io) (the free developer tier covers 100 live connections). Note the **Application ID**, and download the **certificate** and **private key**. These are only needed for real banks, not sandbox.
+2. **Add to `.env.local`:**
+   ```
+   TELLER_APPLICATION_ID=app_...
+   TELLER_ENV=sandbox
+   TOKEN_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
+   ```
+   Keep `TOKEN_ENCRYPTION_KEY` safe and never change it. Bank tokens that are already stored can't be read without it.
+3. **Deploy:**
+   ```bash
+   npm run db:migrate                 # adds the bank tables
+   neon deploy --env .env.local       # deploys the `bank` function and its 6-hourly sync
+   neon functions get bank            # if the app can't find the function, put invocation_url in BANK_FUNCTION_URL
+   ```
+   Functions run in aws-us-east-1/2, aws-eu-central-1 and aws-ap-southeast-1. `neon deploy` says so if your project is elsewhere.
+4. **Check it end to end with fake banks:**
+   ```bash
+   npm run teller:sandbox   # open http://localhost:5173, connect with username / password, copy the token line into .env.local
+   npm run verify:bank
+   ```
+   The check also prints raw sandbox transactions. Make sure purchases come through with the sign `OUTFLOW_SIGN` in `functions/bank/normalize.ts` expects. If they don't, change that one constant and the import picks up deposits instead of purchases.
+5. **Switch to real banks:** set `TELLER_ENV=development`, `TELLER_CERT` and `TELLER_KEY` (the PEM contents; `\n` escapes are fine on one line), then run `neon deploy --env .env.local` again and restart Expo.
+
 ## 2. Run the app
 
 ```bash

@@ -64,7 +64,9 @@
     "typecheck": "tsc --noEmit",
     "build": "expo export --platform ios --platform android --output-dir dist",
     "db:migrate": "drizzle-kit migrate",
-    "verify:neon": "tsx scripts/verify-neon.ts"
+    "verify:neon": "tsx scripts/verify-neon.ts",
+    "verify:bank": "tsx scripts/verify-bank.ts",
+    "teller:sandbox": "npx --yes serve scripts/teller -l 5173"
   },
   "private": true
 }
