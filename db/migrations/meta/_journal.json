@@ -22,6 +22,13 @@
       "when": 1796308985436,
       "tag": "0002_budget_fns",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796346635865,
+      "tag": "0003_bank_import",
+      "breakpoints": true
     }
   ]
 }
